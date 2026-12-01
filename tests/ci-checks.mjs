@@ -26,8 +26,8 @@ check("fresh lantern glow is 0", s.lantern.glow === 0 && s.lantern.everLit === f
 
 // 2. Check Reading -> glow 1, everLit true, 10 points.
 await page.evaluate(() => {
-  const boxes = [...document.querySelectorAll("#checklist input[type=checkbox]")];
-  const reading = boxes.find((b) => (b.closest("label")?.textContent || b.getAttribute("aria-label") || "").includes("Reading")) || boxes[0];
+  const boxes = [...document.querySelectorAll("#checklist .task-toggle")];
+  const reading = boxes.find((b) => b.textContent.includes("Reading")) || boxes[0];
   reading.click();
 });
 await page.waitForTimeout(150);
@@ -38,8 +38,8 @@ check("month ledger records the study day", monthAfterCheck === 1, `ledger=${mon
 
 // 3. Uncheck -> month count does not decrease; survives reload.
 await page.evaluate(() => {
-  const boxes = [...document.querySelectorAll("#checklist input[type=checkbox]")];
-  const reading = boxes.find((b) => (b.closest("label")?.textContent || b.getAttribute("aria-label") || "").includes("Reading")) || boxes[0];
+  const boxes = [...document.querySelectorAll("#checklist .task-toggle")];
+  const reading = boxes.find((b) => b.textContent.includes("Reading")) || boxes[0];
   reading.click();
 });
 await page.waitForTimeout(150);
@@ -53,7 +53,7 @@ const before = await page.evaluate(() => localStorage.getItem(window.hsaq.STORAG
 await page.click(".parent-toggle");
 await page.waitForTimeout(150);
 await page.evaluate(() => {
-  const boxes = [...document.querySelectorAll("#checklist input[type=checkbox]")];
+  const boxes = [...document.querySelectorAll("#checklist .task-toggle")];
   boxes[0].click();
 });
 await page.waitForTimeout(150);
