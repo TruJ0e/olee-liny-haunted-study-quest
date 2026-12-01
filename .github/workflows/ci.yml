@@ -1,0 +1,39 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  checks:
+    name: app checks
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Static checks
+        run: |
+          node --check app.js
+          test -f LICENSE && grep -q "MIT License" LICENSE
+          test -d .kiro/specs && test -d .kiro/steering && test -d .kiro/hooks
+          for spec in costume-parade daily-checklist moonlight-points-costume-unlocks parent-view streak-lantern; do
+            test -f ".kiro/specs/$spec/requirements.md" && test -f ".kiro/specs/$spec/design.md" || { echo "missing spec files: $spec"; exit 1; }
+          done
+          echo "static checks OK"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Install Playwright Chromium
+        run: |
+          npm init -y >/dev/null 2>&1 || true
+          npm install --no-save playwright@1.49.1
+          npx playwright install --with-deps chromium
+
+      - name: Browser checks
+        run: |
+          python3 -m http.server 8000 &
+          sleep 2
+          node tests/ci-checks.mjs
