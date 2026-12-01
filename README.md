@@ -8,8 +8,9 @@ short checklist (Reading, Math, Homework, Practice, plus anything you add yourse
 Olee the balloon and Liny the ball. Studying lights a jack-o'-lantern streak lantern — a missed
 day only dims it, it never breaks. Finished tasks earn moonlight points that fill a moon-phase
 ring for the week and unlock costume pieces for Olee and Liny, and a read-only parent view shows
-progress at a glance. No accounts, no personal information, no chat, no ads: everything stays on
-the device and works offline.
+progress at a glance.
+
+The app does not request personal information or require an account. Study progress, costume selections, and custom task text are stored locally in the browser using localStorage. The app does not transmit this information to a server or use advertising, analytics, or tracking services. Custom task names are free-text fields, so children and grown-ups should avoid entering personal information.
 
 **Live app:** <https://truj0e.github.io/olee-liny-haunted-study-quest/>
 

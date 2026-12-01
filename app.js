@@ -56,7 +56,7 @@
       template: template,
       today: { date: localDate(now), tasks: tasksFromTemplate(template) },
       history: {},
-      lantern: { glow: 0, lastStudyDate: null, everLit: false },
+      lantern: { glow: 0, lastStudyDate: null, everLit: false, monthStudyDates: [] },
       points: { byDate: {} },
       costumes: {
         unlocked: [],
@@ -190,10 +190,21 @@
     if (previous && previous !== today) {
       glow = Math.max(1, glow - Math.max(0, daysBetween(previous, today) - 1));
     }
+    var monthPrefix = today.slice(0, 7);
+    var monthStudyDates = Array.isArray(next.lantern.monthStudyDates)
+      ? next.lantern.monthStudyDates
+      : [];
+    monthStudyDates = Array.from(new Set(
+      monthStudyDates.concat(studyDates).filter(function (date) {
+        return date.startsWith(monthPrefix) && date <= today;
+      })
+    ));
+    var everLit = Boolean(next.lantern.everLit || studyDates.length > 0);
     next.lantern = {
-      glow: glow,
-      lastStudyDate: previous,
-      everLit: studyDates.length > 0
+      glow: everLit ? Math.max(1, glow) : 0,
+      lastStudyDate: previous || next.lantern.lastStudyDate || null,
+      everLit: everLit,
+      monthStudyDates: monthStudyDates
     };
     return next;
   }
@@ -268,7 +279,7 @@
     UNLOCKS.forEach(function (item) {
       if (total >= item.points && !next.costumes.unlocked.includes(item.id)) {
         next.costumes.unlocked.push(item.id);
-        unlockNotice = item.label + " unlocked for " + (item.character === "olee" ? "Olee" : "Liny") + "!";
+        unlockNotice += (unlockNotice ? " " : "") + item.label + " unlocked for " + (item.character === "olee" ? "Olee" : "Liny") + "!";
       }
     });
     return next;
@@ -349,7 +360,6 @@
           return item.id === task.id;
         });
         cheer = changed.done ? CHEERS[Math.floor(Math.random() * CHEERS.length)] : "";
-        saveState(state);
         renderAll();
         document.dispatchEvent(
           new CustomEvent("hsaq:task-changed", {
@@ -367,10 +377,9 @@
         remove.type = "button";
         remove.className = "remove-task";
         remove.setAttribute("aria-label", "Remove " + task.label);
-        remove.textContent = "−";
+        remove.textContent = "Remove";
         remove.addEventListener("click", function () {
           state = removeTask(state, task.id);
-          saveState(state);
           renderAll();
         });
         row.appendChild(remove);
@@ -403,7 +412,6 @@
       } else {
         state = addTask(state, clean);
         hint = "Added to today's quest!";
-        saveState(state);
       }
       renderAll();
     });
@@ -424,12 +432,7 @@
   }
 
   function studyDaysThisMonth() {
-    var prefix = state.today.date.slice(0, 7);
-    var dates = Object.keys(state.history).filter(function (date) {
-      return date.startsWith(prefix) && state.history[date].done > 0;
-    });
-    if (completedCount() > 0 && !dates.includes(state.today.date)) dates.push(state.today.date);
-    return dates.length;
+    return state.lantern.monthStudyDates.length;
   }
 
   function renderLantern() {
@@ -516,7 +519,6 @@
         tile.setAttribute("aria-pressed", String(worn));
         tile.addEventListener("click", function () {
           state = equipCostume(state, item.id);
-          saveState(state);
           renderAll();
         });
       }
@@ -540,6 +542,15 @@
   }
 
   var parentOpen = false;
+  var pendingSave = false;
+
+  function persistState() {
+    if (parentOpen) {
+      pendingSave = true;
+      return;
+    }
+    pendingSave = !saveState(state);
+  }
 
   function renderParent() {
     var section = document.getElementById("parent-view");
@@ -570,6 +581,7 @@
     close.textContent = "Close grown-up view";
     close.addEventListener("click", function () {
       parentOpen = false;
+      if (pendingSave) persistState();
       renderParent();
       document.querySelector(".parent-toggle").focus();
     });
@@ -602,13 +614,15 @@
     });
     var privacy = document.createElement("p");
     privacy.className = "privacy-note";
-    privacy.textContent = "Everything stays on this device. No accounts, no ads, no tracking.";
+    privacy.textContent = "Study progress and custom task names stay in this browser. No accounts, no ads, no tracking. Please avoid personal information in task names.";
     body.append(close, grid, calendarTitle, calendar, privacy);
   }
 
   function renderAll() {
+    unlockNotice = "";
     state = syncUnlocks(syncTodayPoints(state));
     state = updateLantern(state, state.today.date);
+    persistState();
     renderChecklist();
     renderLantern();
     renderPoints();
@@ -620,7 +634,6 @@
     var next = ensureToday(state);
     if (next.today.date !== state.today.date) {
       state = next;
-      saveState(state);
       renderAll();
     }
   }
@@ -630,20 +643,15 @@
   });
   window.setInterval(rollover, 60000);
 
-  document.addEventListener("hsaq:task-changed", function () {
-    state = syncUnlocks(syncTodayPoints(state));
-    saveState(state);
-    renderPoints();
-    renderCostumes();
-  });
-
-  saveState(state);
   renderAll();
 
   window.hsaq = {
     STORAGE_KEY: STORAGE_KEY,
     loadState: loadState,
-    saveState: saveState,
+    saveState: function (nextState) {
+      if (parentOpen) return false;
+      return saveState(nextState);
+    },
     localDate: localDate,
     ensureToday: ensureToday,
     toggleTask: toggleTask,
