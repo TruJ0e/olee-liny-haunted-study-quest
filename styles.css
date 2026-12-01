@@ -136,7 +136,7 @@ button:active {
 
 .sections {
   display: grid;
-  grid-template-columns: 1fr;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--gap);
   max-width: 1040px;
   margin: 0 auto;
@@ -145,7 +145,7 @@ button:active {
 
 @media (min-width: 720px) {
   .sections {
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   #checklist,
@@ -189,6 +189,7 @@ button:active {
   background: var(--midnight-purple-deep);
   color: var(--ghost-white);
   text-align: left;
+  overflow-wrap: anywhere;
 }
 
 .task-toggle::before {
@@ -215,8 +216,8 @@ button:active {
 }
 
 .remove-task {
-  width: var(--tap);
-  padding: 0;
+  min-width: var(--tap);
+  padding: 0 12px;
   background: var(--midnight-purple-deep);
   color: var(--moonlight-cream);
 }
@@ -340,10 +341,9 @@ button:active {
 
 .moon-ring {
   display: grid;
-  grid-template-columns: repeat(7, minmax(48px, 1fr));
-  gap: 8px;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 4px;
   margin-top: 16px;
-  overflow-x: auto;
 }
 
 .point-stats {
@@ -371,7 +371,7 @@ button:active {
 }
 
 .moon-day {
-  min-width: 48px;
+  min-width: 0;
   color: var(--ghost-white);
   font-size: 0.75rem;
   text-align: center;
@@ -379,9 +379,14 @@ button:active {
 
 .moon-day svg {
   display: block;
-  width: 48px;
-  height: 48px;
+  width: min(100%, 48px);
+  height: auto;
   margin: auto;
+}
+
+.moon-day span {
+  display: block;
+  overflow-wrap: anywhere;
 }
 
 .moon-day.future {
@@ -483,8 +488,8 @@ button.costume-tile {
 
 .study-calendar {
   display: grid;
-  grid-template-columns: repeat(7, minmax(40px, 1fr));
-  gap: 8px;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 4px;
 }
 
 .study-calendar span {
