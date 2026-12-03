@@ -45,3 +45,8 @@
 - **Persistence:** After a real page reload, the four completed tasks, 60 points, glow 1, and the `hsaq-state-v1` localStorage record remained.
 - **Dim scenario:** A controlled fixture with three earlier study days and a three-day gap recomputed to glow 1, retained `everLit`, kept the smiling lantern face, and showed “Welcome back! Let's add some glow.”
 - **GitHub Pages:** Enabled from `main` at repository root. GitHub reported the build as `built`, and `https://truj0e.github.io/olee-liny-haunted-study-quest/` returned HTTP 200 with the expected title and checklist markup.
+
+## 2026-12-03 — Demo video and submission evidence
+
+- **Pre-October-30 asset check:** full-history review (10 commits, earliest 2026-11-17) confirms no shipped asset predates 2026-10-30; all eight costume SVGs were created 2026-11-17. Olee and Liny are the entrant's pre-existing characters; all code and artwork in this repository were created during the submission period.
+- **Demo video:** https://youtu.be/lqECDFyBN2Q (public, under 3 minutes). Recorded 2026-12-03 against the frozen build at commit 417a0e90: daily checklist completion, streak lantern lighting, moonlight points, Pumpkin cap unlock, reload persistence, and the read-only Grown-ups view, followed by the `.kiro/specs/` tree and this log. Narration states the Kiro usage exactly as evidenced here.
