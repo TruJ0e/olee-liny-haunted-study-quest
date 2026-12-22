@@ -36,7 +36,7 @@ check("first task lights lantern", s.lantern.glow === 1 && s.lantern.everLit ===
 const monthAfterCheck = await page.evaluate(() => window.hsaq.getState().lantern.monthStudyDates.length);
 check("month ledger records the study day", monthAfterCheck === 1, `ledger=${monthAfterCheck}`);
 
-// 3. Uncheck -> month count does not decrease; survives reload.
+// 3. Uncheck last task today -> clears today from lantern, month count, and grown-ups view; survives reload.
 await page.evaluate(() => {
   const boxes = [...document.querySelectorAll("#checklist .task-toggle")];
   const reading = boxes.find((b) => b.textContent.includes("Reading")) || boxes[0];
@@ -45,8 +45,28 @@ await page.evaluate(() => {
 await page.waitForTimeout(150);
 await page.reload({ waitUntil: "load" });
 s = await page.evaluate(() => window.hsaq.getState());
-check("month count survives uncheck + reload", s.lantern.monthStudyDates.length === 1, `ledger=${s.lantern.monthStudyDates.length}`);
-check("lantern floor holds after uncheck", s.lantern.glow >= 1 && s.lantern.everLit === true);
+const summaryAfterUncheck = await page.evaluate(() => {
+  const st = window.hsaq.getState();
+  return window.hsaq.summarize(st, st.today.date);
+});
+const monthTextAfterUncheck = await page.evaluate(
+  () => document.querySelector("#streak-lantern .month-count").textContent
+);
+check(
+  "unticking last task clears month count + survives reload",
+  s.lantern.monthStudyDates.length === 0 && monthTextAfterUncheck === "Study days this month: 0",
+  `ledger=${s.lantern.monthStudyDates.length}, text=${monthTextAfterUncheck}`
+);
+check(
+  "unticking last task clears lantern glow and matches grown-ups view",
+  s.lantern.glow === 0 &&
+    s.lantern.everLit === false &&
+    s.lantern.lastStudyDate === null &&
+    summaryAfterUncheck.weekDays === 0 &&
+    summaryAfterUncheck.last30Days === 0 &&
+    summaryAfterUncheck.glow === 0,
+  JSON.stringify({ lantern: s.lantern, summary: summaryAfterUncheck })
+);
 
 // 4. Parent view: no storage write while open; deferred save flushes on close.
 const before = await page.evaluate(() => localStorage.getItem(window.hsaq.STORAGE_KEY));
