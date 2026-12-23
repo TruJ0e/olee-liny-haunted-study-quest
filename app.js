@@ -56,7 +56,7 @@
       template: template,
       today: { date: localDate(now), tasks: tasksFromTemplate(template) },
       history: {},
-      lantern: { glow: 0, lastStudyDate: null, everLit: false, monthStudyDates: [] },
+      lantern: { glow: 0, lastStudyDate: null, everLit: false, priorStudyDate: null, monthStudyDates: [] },
       points: { byDate: {} },
       costumes: {
         unlocked: [],
@@ -163,19 +163,19 @@
     return Math.round((dateAtNoon(to) - dateAtNoon(from)) / 86400000);
   }
 
-  function updateLantern(source, today) {
-    var next = copyState(source);
-    var studyDates = Object.keys(next.history)
+  function studyDatesThrough(source, today) {
+    var dates = Object.keys(source.history);
+    if (source.today.date <= today) dates.push(source.today.date);
+    return Array.from(new Set(dates))
       .filter(function (date) {
-        return date <= today && next.history[date].done > 0;
+        return date <= today && studiedOn(source, date);
       })
       .sort();
-    if (next.today.date === today && completedCountFor(next.today.tasks) > 0) {
-      studyDates.push(today);
-    }
-    studyDates = studyDates.filter(function (date, index, dates) {
-      return index === 0 || date !== dates[index - 1];
-    });
+  }
+
+  function updateLantern(source, today) {
+    var next = copyState(source);
+    var studyDates = studyDatesThrough(next, today);
     var glow = 0;
     var previous = null;
     studyDates.forEach(function (date) {
@@ -190,20 +190,29 @@
     if (previous && previous !== today) {
       glow = Math.max(1, glow - Math.max(0, daysBetween(previous, today) - 1));
     }
+    // Lantern floor: a confirmed study day before today keeps the lantern lit
+    // even after ensureToday() evicts it from the 60-day history. Today alone
+    // never latches, so unticking today's last task still clears today.
+    var saved = source.lantern || {};
+    var priorStudyDate = null;
+    [saved.priorStudyDate, saved.lastStudyDate].concat(studyDates).forEach(function (date) {
+      if (typeof date === "string" && date < today && (!priorStudyDate || date > priorStudyDate)) {
+        priorStudyDate = date;
+      }
+    });
+    if (!previous && priorStudyDate) {
+      glow = 1;
+      previous = priorStudyDate;
+    }
     var monthPrefix = today.slice(0, 7);
-    var monthStudyDates = Array.isArray(next.lantern.monthStudyDates)
-      ? next.lantern.monthStudyDates
-      : [];
-    monthStudyDates = Array.from(new Set(
-      monthStudyDates.concat(studyDates).filter(function (date) {
-        return date.startsWith(monthPrefix) && date <= today;
-      })
-    ));
-    var everLit = Boolean(next.lantern.everLit || studyDates.length > 0);
+    var monthStudyDates = studyDates.filter(function (date) {
+      return date.startsWith(monthPrefix);
+    });
     next.lantern = {
-      glow: everLit ? Math.max(1, glow) : 0,
-      lastStudyDate: previous || next.lantern.lastStudyDate || null,
-      everLit: everLit,
+      glow: glow,
+      lastStudyDate: previous,
+      everLit: studyDates.length > 0 || Boolean(priorStudyDate),
+      priorStudyDate: priorStudyDate,
       monthStudyDates: monthStudyDates
     };
     return next;
