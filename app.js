@@ -56,7 +56,7 @@
       template: template,
       today: { date: localDate(now), tasks: tasksFromTemplate(template) },
       history: {},
-      lantern: { glow: 0, lastStudyDate: null, everLit: false, monthStudyDates: [] },
+      lantern: { glow: 0, lastStudyDate: null, everLit: false, priorStudyDate: null, monthStudyDates: [] },
       points: { byDate: {} },
       costumes: {
         unlocked: [],
@@ -190,6 +190,20 @@
     if (previous && previous !== today) {
       glow = Math.max(1, glow - Math.max(0, daysBetween(previous, today) - 1));
     }
+    // Lantern floor: a confirmed study day before today keeps the lantern lit
+    // even after ensureToday() evicts it from the 60-day history. Today alone
+    // never latches, so unticking today's last task still clears today.
+    var saved = source.lantern || {};
+    var priorStudyDate = null;
+    [saved.priorStudyDate, saved.lastStudyDate].concat(studyDates).forEach(function (date) {
+      if (typeof date === "string" && date < today && (!priorStudyDate || date > priorStudyDate)) {
+        priorStudyDate = date;
+      }
+    });
+    if (!previous && priorStudyDate) {
+      glow = 1;
+      previous = priorStudyDate;
+    }
     var monthPrefix = today.slice(0, 7);
     var monthStudyDates = studyDates.filter(function (date) {
       return date.startsWith(monthPrefix);
@@ -197,7 +211,8 @@
     next.lantern = {
       glow: glow,
       lastStudyDate: previous,
-      everLit: studyDates.length > 0,
+      everLit: studyDates.length > 0 || Boolean(priorStudyDate),
+      priorStudyDate: priorStudyDate,
       monthStudyDates: monthStudyDates
     };
     return next;

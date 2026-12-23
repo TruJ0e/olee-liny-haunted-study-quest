@@ -68,6 +68,76 @@ check(
   JSON.stringify({ lantern: s.lantern, summary: summaryAfterUncheck })
 );
 
+check(
+  "tick then untick today with no earlier study day leaves lantern unlit",
+  s.lantern.everLit === false && s.lantern.glow === 0 && !s.lantern.priorStudyDate,
+  JSON.stringify(s.lantern)
+);
+
+// 3b. Lantern floor: a real study day that ages out of the 60-day history keeps
+// the lantern lit at glow 1, and ticking/unticking today does not remove it.
+const floor = await page.evaluate(() => {
+  const h = window.hsaq;
+  const pad = (n) => String(n).padStart(2, "0");
+  const iso = (d) => d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate());
+  let st = h.getState();
+  st.history = { "2024-10-01": { total: 3, done: 1 } };
+  const cursor = new Date(2024, 9, 2, 12);
+  for (let i = 0; i < 60; i++) {
+    st.history[iso(cursor)] = { total: 3, done: 0 };
+    cursor.setDate(cursor.getDate() + 1);
+  }
+  st.today = { date: iso(cursor), tasks: st.today.tasks.map((t) => ({ ...t, done: false })) };
+  st = h.updateLantern(st, st.today.date);
+  const beforeEviction = st.lantern;
+  cursor.setDate(cursor.getDate() + 1);
+  st = h.ensureToday(st, cursor);
+  const evicted = !("2024-10-01" in st.history);
+  st = h.updateLantern(st, st.today.date);
+  const afterEviction = st.lantern;
+  const id = st.today.tasks[0].id;
+  st = h.updateLantern(h.toggleTask(st, id), st.today.date);
+  const ticked = st.lantern;
+  st = h.updateLantern(h.toggleTask(st, id), st.today.date);
+  return { beforeEviction, evicted, afterEviction, ticked, unticked: st.lantern, today: st.today.date };
+});
+check(
+  "history eviction keeps the lantern floor",
+  floor.beforeEviction.everLit === true &&
+    floor.evicted &&
+    floor.afterEviction.everLit === true &&
+    floor.afterEviction.glow === 1 &&
+    floor.afterEviction.lastStudyDate === "2024-10-01",
+  JSON.stringify(floor)
+);
+check(
+  "unticking today after eviction keeps the earlier floor but drops today",
+  floor.ticked.lastStudyDate === floor.today &&
+    floor.unticked.everLit === true &&
+    floor.unticked.glow === 1 &&
+    floor.unticked.lastStudyDate === "2024-10-01" &&
+    floor.unticked.monthStudyDates.length === 0,
+  JSON.stringify(floor)
+);
+
+// 3c. Saved lantern lit by an evicted day survives a reload with empty history.
+await page.evaluate(() => {
+  const st = window.hsaq.getState();
+  st.history = {};
+  st.today.tasks.forEach((t) => (t.done = false));
+  st.lantern = { glow: 4, lastStudyDate: "2020-01-01", everLit: true, monthStudyDates: [] };
+  window.hsaq.saveState(st);
+});
+await page.reload({ waitUntil: "load" });
+s = await page.evaluate(() => window.hsaq.getState());
+check(
+  "saved floor from an aged-out study day survives reload",
+  s.lantern.everLit === true && s.lantern.glow === 1 && s.lantern.lastStudyDate === "2020-01-01",
+  JSON.stringify(s.lantern)
+);
+await page.evaluate(() => localStorage.clear());
+await page.reload({ waitUntil: "load" });
+
 // 4. Parent view: no storage write while open; deferred save flushes on close.
 const before = await page.evaluate(() => localStorage.getItem(window.hsaq.STORAGE_KEY));
 await page.click(".parent-toggle");
